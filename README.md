@@ -25,7 +25,7 @@ Two players use one 54-card deck. Three or four use two.
 
 ## Run it
 
-You need Node 22.18 or later.
+You need Node 22.19 or later. `npm install` brings in everything else, including [`cf`](https://developers.cloudflare.com/cf/), the Cloudflare CLI.
 
 ```sh
 npm install
@@ -38,19 +38,21 @@ Open the address it prints. To play against yourself, open the room link in a pr
 | --- | --- |
 | `npm test` | Tests the rules, rooms and security checks. Works before `npm install`. |
 | `npm run typecheck` | Generates Cloudflare's types, then checks the server and browser code |
-| `npm run check` | Both of the above, plus a trial build |
+| `npm run build` | Builds and validates without deploying. No Cloudflare account needed |
+| `npm run smoke` | Starts the real local server and plays the first turns of a game |
+| `npm run check` | Tests, type check and build |
 | `npm run deploy` | Runs every check, then deploys |
 
 ## Deploy your own
 
 ```sh
-npx wrangler login
+npx cf auth login
 npm run deploy
 ```
 
-Wrangler prints your `workers.dev` address. No secrets or environment variables are needed. Durable Objects with SQLite storage are included in the Workers free plan, within its [daily limits](https://developers.cloudflare.com/durable-objects/platform/pricing/).
+`cf` prints your `workers.dev` address. No secrets or environment variables are needed. Durable Objects with SQLite storage are included in the Workers free plan, within its [daily limits](https://developers.cloudflare.com/durable-objects/platform/pricing/).
 
-If your account already uses rate limit namespaces `9001` or `9002`, change them in `wrangler.jsonc`.
+If your account already uses rate limit namespaces `9001` or `9002`, change them in `cloudflare.config.ts`. If you use more than one Cloudflare account, set `CLOUDFLARE_ACCOUNT_ID` to choose one.
 
 ## How it works
 

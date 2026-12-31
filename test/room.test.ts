@@ -14,7 +14,7 @@ let env: Env;
 
 beforeEach(() => {
   rooms = fakeRooms(Room);
-  env = { ROOMS: rooms, CREATE_LIMIT: fakeLimit(100), ROOM_LIMIT: fakeLimit(1000) } as unknown as Env;
+  env = { CREATE_LIMIT: fakeLimit(100), ROOM_LIMIT: fakeLimit(1000) } as unknown as Env;
 });
 
 interface Options { method?: string; body?: unknown; cookie?: string; origin?: string | null; headers?: Record<string, string> }
@@ -25,7 +25,7 @@ function call(path: string, o: Options = {}): Promise<Response & { webSocket?: F
   if (o.body !== undefined && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   const init: RequestInit = { method: o.method ?? (o.body === undefined ? "GET" : "POST"), headers };
   if (o.body !== undefined) init.body = typeof o.body === "string" ? o.body : JSON.stringify(o.body);
-  return worker.fetch(new Request(HOST + path, init) as never, env, {} as never) as never;
+  return worker.fetch(new Request(HOST + path, init) as never, env, { exports: { Room: rooms } } as never) as never;
 }
 const cookieOf = (r: Response) => r.headers.get("Set-Cookie")!.split(";")[0]!;
 

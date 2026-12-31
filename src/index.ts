@@ -2,6 +2,8 @@ import { cleanName, isCode, newCode, readJson, readToken, sameOrigin, tokenCooki
 
 export { Room } from "./room.ts";
 
+type Rooms = ExecutionContext["exports"]["Room"];
+
 const COOKIE_AGE = 7 * 24 * 60 * 60;
 
 /** Static pages get their headers from public/_headers. These cover everything sent from here. */
@@ -24,7 +26,7 @@ const TOO_MANY = "Too many tries. Wait a minute and try again.";
 const NOT_FOUND = "That game doesn't exist or has ended.";
 const BAD_NAME = "Enter a name with at least one letter or number.";
 
-async function route(request: Request, env: Env): Promise<Response> {
+async function route(request: Request, env: Env, rooms: Rooms): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname.split("/").slice(1);
   if (path[0] !== "api" || path[1] !== "rooms" || path.length > 4) return fail(404, "Not found.");
@@ -41,7 +43,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (!name) return fail(400, BAD_NAME);
     for (let tries = 0; tries < 3; tries++) {
       const code = newCode();
-      const token = await env.ROOMS.getByName(code).create(code, name);
+      const token = await rooms.getByName(code).create(code, name);
       if (token) return json({ code }, 201, tokenCookie(code, token, COOKIE_AGE));
     }
     return fail(503, "Couldn't create a game. Try again.");
@@ -51,7 +53,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (!(await env.ROOM_LIMIT.limit({ key: ip })).success) return fail(429, TOO_MANY);
   const code = path[2] ?? "";
   if (!isCode(code)) return fail(404, NOT_FOUND);
-  const room = env.ROOMS.getByName(code);
+  const room = rooms.getByName(code);
 
   switch (path[3]) {
     case undefined: {
@@ -84,9 +86,9 @@ async function route(request: Request, env: Env): Promise<Response> {
 }
 
 export default {
-  async fetch(request, env): Promise<Response> {
+  async fetch(request, env, ctx): Promise<Response> {
     try {
-      return await route(request, env);
+      return await route(request, env, ctx.exports.Room);
     } catch (e) {
       // Log the kind of error only: messages could carry a room code or a name.
       console.error("request failed", e instanceof Error ? e.name : typeof e);

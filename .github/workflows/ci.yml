@@ -8,6 +8,9 @@ on:
 permissions:
   contents: read
 
+env:
+  CF_SEND_TELEMETRY: "false"
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -27,12 +30,13 @@ jobs:
       - name: Test
         run: npm test
       - name: Install
-        # Falls back only until package-lock.json is committed.
-        run: if [ -f package-lock.json ]; then npm ci; else npm install --no-package-lock; fi
+        run: npm ci
       - name: Type check
         run: npm run typecheck
       - name: Trial build
         run: npm run build
+      - name: Play on the local Workers runtime
+        run: npm run smoke
 
   dependencies:
     if: github.event_name == 'pull_request'
