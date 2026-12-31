@@ -45,12 +45,14 @@ Open the address it prints. To play against yourself, open the room link in a pr
 
 ## Deploy your own
 
+In `cloudflare.config.ts`, change `domains` to a domain in your Cloudflare account. If you don't have one, remove `domains` and set `workersDev` to `true` to get a free `workers.dev` address. Then:
+
 ```sh
 npx cf auth login
 npm run deploy
 ```
 
-`cf` prints your `workers.dev` address. No secrets or environment variables are needed. Durable Objects with SQLite storage are included in the Workers free plan, within its [daily limits](https://developers.cloudflare.com/durable-objects/platform/pricing/).
+No secrets or environment variables are needed. Durable Objects with SQLite storage are included in the Workers free plan, within its [daily limits](https://developers.cloudflare.com/durable-objects/platform/pricing/).
 
 If your account already uses rate limit namespaces `9001` or `9002`, change them in `cloudflare.config.ts`. If you use more than one Cloudflare account, set `CLOUDFLARE_ACCOUNT_ID` to choose one.
 

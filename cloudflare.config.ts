@@ -6,7 +6,10 @@ export default defineConfig({
     name: "square-nine",
     entrypoint,
     compatibilityDate: "2026-12-01",
-    workersDev: true,
+    // The only public address. To deploy your own copy, use a domain in your Cloudflare account,
+    // or remove this line and set workersDev to true.
+    domains: ["squarenine.app"],
+    workersDev: false,
     previewUrls: false,
     // Static files come from public/.
     assets: {
@@ -22,6 +25,7 @@ export default defineConfig({
       CREATE_LIMIT: bindings.rateLimit({ namespace: "9001", simple: { limit: 10, period: 60 } }),
       ROOM_LIMIT: bindings.rateLimit({ namespace: "9002", simple: { limit: 60, period: 60 } }),
     },
-    observability: { enabled: true },
+    // Invocation logs record request URLs, which contain room codes. Errors are still logged.
+    observability: { logs: { enabled: true, invocationLogs: false } },
   },
 });
