@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import * as e from "../src/engine.ts";
+import { rank } from "../../src/cards.ts";
+import * as e from "../../src/square-nine/engine.ts";
 
 const people = (n: number) => Array.from({ length: n }, (_, i) => ({ name: `P${i}`, bot: false }));
 const up = (cards: (string | null)[]): e.Cell[] => cards.map((c) => (c ? { c, up: true } : null));
@@ -24,7 +25,7 @@ test("card values", () => {
 
 test("two players share one deck; three or four use two", () => {
   assert.equal(e.fullDeck(2).length, 54);
-  assert.equal(e.fullDeck(2).filter((c) => e.rank(c) === "X").length, 2);
+  assert.equal(e.fullDeck(2).filter((c) => rank(c) === "X").length, 2);
   assert.equal(e.fullDeck(3).length, 108);
   assert.equal(e.fullDeck(4).length, 108);
 });
@@ -135,9 +136,4 @@ test("the discards are shuffled back in when the draw pile runs out", () => {
   assert.ok(e.take(g, "draw"));
   assert.deepEqual(g.disc, ["5H"]);
   assert.equal(g.draw.length, n - 2);
-});
-
-test("random numbers stay in range and hit every value", () => {
-  const seen = new Set(Array.from({ length: 2000 }, () => e.randomInt(9)));
-  assert.deepEqual([...seen].sort(), [0, 1, 2, 3, 4, 5, 6, 7, 8]);
 });

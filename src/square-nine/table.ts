@@ -1,14 +1,16 @@
-/** Plays actions on a game and reports what each player may see after every step. */
+/** Plays actions on a game of Square Nine and reports what each player may see after every step. */
+import type { Action } from "../protocol.ts";
+import { turns } from "../turns.ts";
 import { chooseSource, choosePlay, chooseStart } from "./bot.ts";
 import { deal, downs, type Game, putBack, refuse, settle, setupNext, swap, take, turnUp } from "./engine.ts";
-import type { Action, GameEvent, GameView, Step } from "./protocol.ts";
+import type { Event, Step, View } from "./protocol.ts";
 
 /**
  * The only way game state leaves the server. Face-down cards become 0 and the draw pile
  * becomes a count, for everyone: players may not see their own face-down cards either.
  * Fields are listed one by one so that a new secret field can't leak by accident.
  */
-export function view(g: Game): GameView {
+export function view(g: Game): View {
   return {
     phase: g.phase,
     round: g.round,
@@ -28,7 +30,7 @@ export function view(g: Game): GameView {
   };
 }
 
-function step(g: Game, steps: Step[], e: GameEvent): void {
+function step(g: Game, steps: Step[], e: Event): void {
   steps.push({ e, v: view(g) });
 }
 
@@ -80,41 +82,20 @@ function apply(g: Game, a: Action, steps: Step[], auto?: true): boolean {
       if (!deal(g)) return false;
       step(g, steps, { t: "deal" });
       return true;
+    default:
+      return false;
   }
 }
 
-/** Finish whatever is left of the current turn on the player's behalf. */
-function playTurn(g: Game, steps: Step[], auto?: true): void {
-  const tick = g.tick;
-  while (g.tick === tick && g.phase !== "over") {
-    if (g.phase === "setup") apply(g, { t: "flip", i: chooseStart(g) }, steps, auto);
-    else if (g.phase === "choose") {
-      // The discard is always there to take, so this can't get stuck on an empty pile.
-      apply(g, { t: "take", src: chooseSource(g) }, steps, auto) || apply(g, { t: "take", src: "disc" }, steps, auto);
-    } else {
-      const m = choosePlay(g);
-      apply(g, m.refuse ? { t: "refuse", i: m.i } : { t: "swap", i: m.i }, steps, auto);
-    }
+function choose(g: Game): Action {
+  if (g.phase === "setup") return { t: "flip", i: chooseStart(g) };
+  if (g.phase === "choose") {
+    // The discard is always there to take, so this can't get stuck on an empty pile.
+    const stuck = !g.draw.length && g.disc.length < 2;
+    return { t: "take", src: stuck ? "disc" : chooseSource(g) };
   }
+  const m = choosePlay(g);
+  return m.refuse ? { t: "refuse", i: m.i } : { t: "swap", i: m.i };
 }
 
-/** Play every computer turn up to the next person's turn or the end of the round. */
-export function runBots(g: Game, steps: Step[] = []): Step[] {
-  if (g.players.every((p) => p.bot)) return steps;
-  while (g.phase !== "over" && g.players[g.turn]!.bot) playTurn(g, steps);
-  return steps;
-}
-
-/** A person's move. Returns null if it isn't their turn or the move is illegal. */
-export function act(g: Game, seat: number, a: Action): Step[] | null {
-  if (a.t !== "again" && g.turn !== seat) return null;
-  const steps: Step[] = [];
-  return apply(g, a, steps) ? runBots(g, steps) : null;
-}
-
-/** The turn timer ran out: play this turn for the person, then carry on. */
-export function timeout(g: Game): Step[] {
-  const steps: Step[] = [];
-  if (g.phase !== "over") playTurn(g, steps, true);
-  return runBots(g, steps);
-}
+export const { act, runBots, timeout } = turns<Game, Step>({ apply, choose });

@@ -3,9 +3,21 @@
 
 :root{
   color-scheme:light dark;
-  --felt:light-dark(#9a2150,#5e1433);--glow:light-dark(#bd3468,#7f1f47);--deep:light-dark(#6b1236,#3a0b20);
   --sky:light-dark(#bfdcf0,#16334a);--on-sky:light-dark(#2b0817,#e6f2fb);
-  --back:#a9d0ea;--sun:#ffd257;--ink:#2b0817;--paper:#fffdfb;--red:#d3243b;--blush:#f3dfe6;
+  --back:#a9d0ea;--sun:#ffd257;--ink:#2b0817;--paper:#fffdfb;--red:#d3243b;
+}
+/* One set of colours for each game, and a neutral one for the page that lists them. */
+body,[data-look]{
+  --accent:#24496b;--felt:light-dark(#24496b,#17304a);--glow:light-dark(#356690,#21456a);--deep:light-dark(#16304a,#0c1c2c);
+  --blush:#e1eaf2;--line:#b4c6d6;--soft:#dcecf9;
+}
+[data-game=square-nine],[data-look=square-nine]{
+  --accent:#9a2150;--felt:light-dark(#9a2150,#5e1433);--glow:light-dark(#bd3468,#7f1f47);--deep:light-dark(#6b1236,#3a0b20);
+  --blush:#f3dfe6;--line:#d9b9c5;--soft:#ffe3ec;
+}
+[data-game=garbage],[data-look=garbage]{
+  --accent:#1d6045;--felt:light-dark(#1d6045,#123d2c);--glow:light-dark(#2b7f5d,#1a5740);--deep:light-dark(#0f3d2b,#08241a);
+  --blush:#ddeee5;--line:#aecdbd;--soft:#d9f5e6;
 }
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -32,6 +44,16 @@ header a:hover{text-decoration:underline}
 header .brand{font:400 clamp(22px,6vw,34px)/1 Caprasimo,Georgia,serif;margin-right:auto;white-space:nowrap}
 #notice{background:var(--sun);color:var(--ink);font-weight:600;text-align:center;padding:8px 16px}
 
+/* List of games */
+#games{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px;width:min(760px,100%)}
+#games a{display:grid;justify-items:center;align-content:start;gap:8px;height:100%;padding:18px 20px 22px;border-radius:20px;background:radial-gradient(90% 70% at 50% 30%,var(--glow),var(--felt) 80%);color:#fff;text-decoration:none;box-shadow:0 10px 30px #0004,inset 0 0 0 2px #ffffff2b}
+#games strong{font:400 30px/1.1 Caprasimo,Georgia,serif;margin-top:8px}
+#games small{font-size:14px;font-weight:600;color:var(--soft)}
+#games .fan{--w:clamp(58px,15vw,76px)}
+@media(hover:hover){#games a{transition:translate .12s}#games a:hover{translate:0 -4px}}
+#pick-find{width:min(760px,100%)}
+.inline{display:grid;grid-template-columns:1fr auto;gap:8px}
+
 /* Home, join and lobby */
 main{background:radial-gradient(90% 60% at 50% 42%,var(--glow),var(--felt) 75%)}
 .screen{min-height:calc(100svh - 70px);padding:16px max(4vw,16px) 48px;display:grid;justify-items:center;align-content:center;gap:16px;text-align:center}
@@ -40,9 +62,9 @@ main{background:radial-gradient(90% 60% at 50% 42%,var(--glow),var(--felt) 75%)}
 .panel{background:var(--paper);color:var(--ink);border-radius:20px;padding:22px;display:grid;gap:10px;align-content:start;text-align:left;box-shadow:0 10px 30px #0004;width:100%}
 .panel h2{font-size:26px}
 .panel label{font-weight:600}
-.panel>input,#join-open input{width:100%;height:48px;border:2px solid #d9b9c5;border-radius:12px;background:#fff;padding:0 12px;font-size:17px;color-scheme:light}
+.panel>input,.inline input,#join-open input{width:100%;height:48px;border:2px solid var(--line);border-radius:12px;background:#fff;padding:0 12px;font-size:17px;color-scheme:light}
 .panel .btn.quiet,dialog .btn.quiet{background:var(--blush);color:var(--ink)}
-.panel :focus-visible,dialog :focus-visible{outline-color:#9a2150}
+.panel :focus-visible,dialog :focus-visible{outline-color:var(--accent)}
 .error{color:#b3152c;font-weight:600}.error:empty{display:none}
 #join .panel,#lobby .panel{max-width:460px;gap:14px}
 #join-open{display:grid;gap:10px}
@@ -54,15 +76,15 @@ main{background:radial-gradient(90% 60% at 50% 42%,var(--glow),var(--felt) 75%)}
 #seats small{display:block;font-weight:600;font-size:14px}
 #seats svg{width:40px;height:40px;flex:none;border-radius:50%;background:#fff;color:var(--red);padding:4px 4px 0}
 #seats .btn{margin-left:auto;background:#fff;color:var(--ink);font-weight:600}
-#seats .empty{background:none;border:2px dashed #d9b9c5;font-weight:600}
+#seats .empty{background:none;border:2px dashed var(--line);font-weight:600}
 #host-tools{display:grid;gap:14px}
 fieldset{border:0;padding:0;margin:0}
 legend{font-weight:600;padding:0;margin-bottom:6px}
 .seg{display:flex;gap:6px}.seg label{flex:1;position:relative}.seg input{position:absolute;opacity:0;inset:0}
 .seg span{display:grid;place-items:center;min-height:44px;border-radius:12px;background:var(--blush)}
-.seg :checked+span{background:#9a2150;color:#fff}
-.seg :focus-visible+span{outline:3px solid #9a2150;outline-offset:2px}
-.fan{--w:clamp(70px,20vw,112px);display:flex;justify-content:center;padding:14px 0 8px}
+.seg :checked+span{background:var(--accent);color:#fff}
+.seg :focus-visible+span{outline:3px solid var(--accent);outline-offset:2px}
+.fan{--w:clamp(70px,20vw,112px);display:flex;justify-content:center;padding:14px 0 20px}
 .fan .card{margin:0 calc(var(--w)*-.16)}
 .fan .card:nth-child(1){transform:rotate(-14deg) translateY(16%)}.fan .card:nth-child(2){transform:rotate(-7deg) translateY(4%)}
 .fan .card:nth-child(4){transform:rotate(7deg) translateY(4%)}.fan .card:nth-child(5){transform:rotate(14deg) translateY(16%)}
@@ -74,13 +96,13 @@ legend{font-weight:600;padding:0;margin-bottom:6px}
 .card .s{position:absolute;left:.26em;top:1.22em;width:.62em;height:.62em}
 .card .big{position:absolute;right:.2em;bottom:.24em;width:1.5em;height:1.5em}
 .card .art{position:absolute;right:0;bottom:0;width:2.3em;height:2.3em}
-.card .bk{position:absolute;inset:0;width:100%;height:100%}
+.card .bk{color:var(--accent);position:absolute;inset:0;width:100%;height:100%}
 .mini .card{aspect-ratio:1;font-size:calc(var(--w)*.5);box-shadow:0 1px 0 #0004}
 .mini .card :is(.s,.art,.big){display:none}
 .mini .card b{inset:0;display:grid;place-items:center}
 .mini .card b svg{width:1.5em;height:1.5em}
 .gap{width:var(--w);aspect-ratio:5/7;border:2px dashed #ffffff55;border-radius:calc(var(--w)*.1)}.mini .gap{aspect-ratio:1}
-.grid{display:grid;grid-template-columns:repeat(3,var(--w));gap:calc(var(--w)*.11)}
+.grid{display:grid;grid-template-columns:repeat(var(--cols,3),var(--w));gap:calc(var(--w)*.11)}
 .new{outline:2.5px solid var(--back);outline-offset:1px}
 button.card:disabled{cursor:default}
 .card.can{box-shadow:0 0 0 2.5px var(--sun),0 6px 12px #0004}
@@ -92,6 +114,10 @@ button.card:disabled{cursor:default}
 .card.flip.match{animation:flip calc(.65s*var(--sp,1)) ease-in-out both,match calc(1.2s*var(--sp,1)) calc(.65s*var(--sp,1))}
 .card .cover{animation:cover calc(.65s*var(--sp,1)) both;visibility:hidden}
 @keyframes cover{0%,49.9%{visibility:visible}50%,100%{visibility:hidden}}
+.tag{position:absolute;inset:0;margin:auto;display:grid;place-items:center;width:1.5em;height:1.5em;border-radius:50%;background:var(--paper);color:var(--accent)}
+.wild{background:var(--sun)}
+.wild .tag{inset:auto auto .3em .25em;margin:0;font-size:.62em;background:var(--ink);color:#fff}
+.card.flip .tag{display:none}
 
 /* Table */
 #play{--w:clamp(56px,min(19vw,10svh),116px);min-height:calc(100svh - 70px);padding:2px max(3vw,14px) 22px}
@@ -101,7 +127,7 @@ button.card:disabled{cursor:default}
 .opp.one{grid-template-columns:auto auto;gap:14px;align-items:center;--w:clamp(28px,min(8.5vw,4.4svh),50px)}
 .who{display:flex;align-items:center;gap:7px;line-height:1.15;font-weight:800;border-radius:99px;padding:3px 12px 3px 3px}
 .who svg{width:36px;height:36px;flex:none;border-radius:50%;background:#fff;color:var(--red);padding:4px 4px 0}
-.who small{display:block;white-space:nowrap;font-weight:600;font-size:13px;color:#ffe3ec}
+.who small{display:block;white-space:nowrap;font-weight:600;font-size:13px;color:var(--soft)}
 .who.now{background:var(--deep);box-shadow:0 0 0 2px var(--sun)}
 .opp:not(.one) .who{font-size:14px;padding-right:8px}.opp:not(.one) .who svg{width:28px;height:28px}
 #mid{display:grid;gap:10px;justify-items:center;width:100%;max-width:440px}
@@ -110,14 +136,14 @@ button.card:disabled{cursor:default}
 .stack .card{box-shadow:0 2px 0 #fff,0 4px 0 #7fb0cf,0 6px 0 #fff,0 9px 12px #0004}
 .stack .card.can{box-shadow:0 0 0 3px var(--sun),0 5px 0 4px #7fb0cf,0 9px 12px #0004}
 #ask{min-height:78px;display:grid;gap:8px;align-content:center;justify-items:center}
-#say{text-align:center;line-height:1.35}#say b{font-size:17px}#say small{display:block;font-size:14px;color:#ffe3ec}
+#say{text-align:center;line-height:1.35}#say b{font-size:17px}#say small{display:block;font-size:14px;color:var(--soft)}
 #acts:empty{display:none}
 #mine{position:relative}
 #me{display:grid;grid-template-columns:auto auto;gap:14px;align-items:center}
 #me .who{flex-direction:column;text-align:center;border-radius:18px;padding:10px 12px;max-width:124px;overflow-wrap:anywhere}
 #me .who svg{width:52px;height:52px}
 #speed{position:absolute;left:0;bottom:0;width:94px;min-height:48px;border-radius:14px;padding:4px 8px;background:#ffffff24;font-weight:800;line-height:1.2}
-#speed small{display:block;font-size:13px;font-weight:600;color:#ffe3ec}
+#speed small{display:block;font-size:13px;font-weight:600;color:var(--soft)}
 #over{width:100%;background:var(--paper);color:var(--ink);border-radius:18px;padding:16px 18px;display:grid;gap:12px;box-shadow:0 10px 30px #0005}
 #over h2{font-size:28px}
 #over table{border-collapse:collapse;width:100%}
@@ -146,21 +172,45 @@ button.card:disabled{cursor:default}
   .opp{--w:clamp(32px,4.2vw,54px)}
   .opp.one{--w:clamp(44px,5.5vw,70px)}
 }
+/* Garbage has up to five cards in a row, so its table is wider and the player's name goes on top. */
+[data-game=garbage]{
+  & #play{--w:clamp(48px,min(16.2vw,9.5svh),96px)}
+  & .mini .card{font-size:calc(var(--w)*.58)}
+  & .opp{--w:clamp(17px,5.1vw,30px);align-content:start}
+  & .opp.one{--w:clamp(24px,7.4vw,40px)}
+  & .opp:not(.one){width:calc(var(--w)*5.44)}
+  & .opp:not(.one) .who{max-width:100%}
+  & .opp:not(.one) .who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  /* Always five cards wide, so a short layout leaves room for the speed button. */
+  & #mine{width:calc(var(--w)*5.44)}
+  & #me{grid-template-columns:auto;justify-items:center;gap:10px}
+  & #me .who{flex-direction:row;text-align:left;border-radius:99px;padding:4px 16px 4px 4px;max-width:none}
+  & #me .who svg{width:42px;height:42px}
+  & #speed{left:auto;right:0;bottom:auto;top:0;width:auto}
+  & .pic .mini{--w:30px}
+}
+@media(min-width:680px){
+  [data-game=garbage]{
+    & #play{--w:clamp(50px,min(8.2vw,17svh),112px)}
+    & .opp{--w:clamp(18px,2.5vw,34px)}
+    & .opp.one{--w:clamp(30px,4vw,52px)}
+  }
+}
 
 /* Rules and card values */
-#rules{background:var(--sky);color:var(--on-sky)}
 .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:36px 48px;margin-top:32px}
 .steps h3{font-size:24px;margin:14px 0 6px}
 .pic{display:flex;align-items:center;gap:8px;height:122px;--w:62px}
 .pic .mini{--w:36px}
 .pic .gap{border-color:currentColor;opacity:.5}
 .pic i{font:400 30px Caprasimo,Georgia,serif;padding:0 6px}
-.pic .zero{font:400 72px/1 Caprasimo,Georgia,serif;color:light-dark(#9a2150,#ffd257)}
-#values{background:var(--felt)}
-#vals{display:flex;flex-wrap:wrap;gap:22px clamp(16px,3vw,34px);margin-top:28px;--w:clamp(76px,11vw,122px)}
-#vals div{display:grid;justify-items:center;gap:10px;font:400 clamp(30px,4vw,44px)/1 Caprasimo,Georgia,serif}
-#vals small{font:600 15px/1.2 Figtree,system-ui,sans-serif}
-.fine{margin-top:36px;max-width:66ch}.fine ul{padding-left:20px;margin:8px 0 0}.fine li{margin:6px 0}
+.pic .zero{font:400 72px/1 Caprasimo,Georgia,serif;color:light-dark(var(--accent),#ffd257)}
+.band{background:var(--felt)}
+.rules{background:var(--sky);color:var(--on-sky)}
+#nine-values{display:flex;flex-wrap:wrap;gap:22px clamp(16px,3vw,34px);margin-top:28px;--w:clamp(76px,11vw,122px)}
+#nine-values div{display:grid;justify-items:center;gap:10px;font:400 clamp(30px,4vw,44px)/1 Caprasimo,Georgia,serif}
+#nine-values small{font:600 15px/1.2 Figtree,system-ui,sans-serif}
+.fine{max-width:66ch}.fine ul{margin:16px 0 0}*+.fine{margin-top:36px}.fine ul{padding-left:20px}.fine li{margin:6px 0}
 footer{padding:26px max(5vw,16px);display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between}
 footer span{font:400 22px Caprasimo,Georgia,serif}footer a{color:#fff;padding:10px 0}
 

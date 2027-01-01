@@ -1,10 +1,10 @@
 import { DurableObject } from "cloudflare:workers";
-import { type Game, MAX_PLAYERS, MIN_PLAYERS, newGame, type Skill } from "./engine.ts";
+import { type AnyGame, GAMES } from "./games.ts";
 import {
-  type Command, MAX_MESSAGE, parseMessage, type RoomView, type ServerMessage, type Step,
+  type Command, type GameId, type GameStep, MAX_MESSAGE, MAX_SEATS, type Options, parseMessage,
+  type RoomView, type ServerMessage,
 } from "./protocol.ts";
 import { hashToken, newToken, readToken } from "./security.ts";
-import { act, runBots, timeout, view } from "./table.ts";
 
 interface Seat {
   id: string;
@@ -14,13 +14,13 @@ interface Seat {
   hash?: string;
 }
 
-interface State {
+interface State extends Options {
   v: 1;
   code: string;
+  kind: GameId;
   seats: Seat[];
-  skill: Skill;
   /** Seat order never changes while a game exists, so seat index = player index. */
-  game: Game | null;
+  game: AnyGame | null;
   /** The turn being timed, and whether its player is connected. Null while the room is empty. */
   clock: { tick: number; start: number; end: number; here: boolean } | null;
   touched: number;
@@ -28,6 +28,7 @@ interface State {
 
 export type Entry = { ok: true; token: string } | { ok: false; why: "missing" | "full" | "started" };
 export interface RoomInfo {
+  kind: GameId;
   you: boolean;
   playing: boolean;
   open: boolean;
@@ -41,6 +42,7 @@ export const TURN_ONLINE = 90 * SECOND;
 export const TURN_OFFLINE = 30 * SECOND;
 /** Reconnecting can extend a turn, but never past this. */
 const TURN_LIMIT = 180 * SECOND;
+const MIN_SEATS = 2;
 const SOCKETS_PER_SEAT = 3;
 /** Each connection may burst this many messages, then this many a second. */
 const BURST = 20;
@@ -62,7 +64,9 @@ export class Room extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     void ctx.blockConcurrencyWhile(async () => {
-      this.s = (await ctx.storage.get<State>("room")) ?? null;
+      const saved = await ctx.storage.get<State>("room");
+      // Rooms saved before there was a choice of games are all Square Nine.
+      this.s = saved ? { ...saved, kind: saved.kind ?? "square-nine", wild: saved.wild ?? "J" } : null;
     });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
@@ -70,12 +74,12 @@ export class Room extends DurableObject<Env> {
   // ---- Called by the Worker ----
 
   /** Returns null if the code is taken. */
-  async create(code: string, name: string): Promise<string | null> {
+  async create(code: string, kind: GameId, name: string): Promise<string | null> {
     const token = newToken();
     const hash = await hashToken(token);
     if (this.s) return null;
     this.s = {
-      v: 1, code, skill: "sharp", game: null, clock: null, touched: Date.now(),
+      v: 1, code, kind, skill: "sharp", wild: "J", game: null, clock: null, touched: Date.now(),
       seats: [{ id: crypto.randomUUID(), name, bot: false, hash }],
     };
     await this.save();
@@ -86,9 +90,10 @@ export class Room extends DurableObject<Env> {
     const s = this.s;
     if (!s) return null;
     return {
+      kind: s.kind,
       you: (await this.seatFor(token)) !== null,
       playing: s.game !== null,
-      open: s.game === null && s.seats.length < MAX_PLAYERS,
+      open: s.game === null && s.seats.length < MAX_SEATS,
       names: s.seats.map((x) => x.name),
     };
   }
@@ -99,7 +104,7 @@ export class Room extends DurableObject<Env> {
     const s = this.s;
     if (!s) return { ok: false, why: "missing" };
     if (s.game) return { ok: false, why: "started" };
-    if (s.seats.length >= MAX_PLAYERS) return { ok: false, why: "full" };
+    if (s.seats.length >= MAX_SEATS) return { ok: false, why: "full" };
     s.seats.push({ id: crypto.randomUUID(), name: this.freeName(name), bot: false, hash });
     await this.save();
     this.syncAll();
@@ -150,8 +155,9 @@ export class Room extends DurableObject<Env> {
       case "back":
       case "swap":
       case "refuse":
+      case "place":
       case "again": {
-        const steps = s.game && act(s.game, at, m);
+        const steps = s.game && GAMES[s.kind].act(s.game, at, m);
         if (!steps) return this.refuse(ws, "You can't do that right now.");
         return this.played(steps);
       }
@@ -176,7 +182,7 @@ export class Room extends DurableObject<Env> {
     const now = Date.now();
     if (now >= s.touched + ROOM_TTL) return this.destroy();
     if (s.game && s.clock && now >= s.clock.end && this.anyoneHere()) {
-      return this.played(timeout(s.game), false);
+      return this.played(GAMES[s.kind].timeout(s.game), false);
     }
     this.windClock();
     await this.save(false);
@@ -199,7 +205,7 @@ export class Room extends DurableObject<Env> {
       if (s.game) return false;
       switch (m.t) {
         case "addBot":
-          if (s.seats.length >= MAX_PLAYERS) return false;
+          if (s.seats.length >= MAX_SEATS) return false;
           s.seats.push({ id: crypto.randomUUID(), name: this.botName(s), bot: true });
           break;
         case "remove": {
@@ -212,10 +218,13 @@ export class Room extends DurableObject<Env> {
         case "skill":
           s.skill = m.skill;
           break;
+        case "wild":
+          s.wild = m.wild;
+          break;
         case "start":
-          if (s.seats.length < MIN_PLAYERS) return false;
-          s.game = newGame(s.seats, s.skill);
-          runBots(s.game);
+          if (s.seats.length < MIN_SEATS) return false;
+          s.game = GAMES[s.kind].start(s.seats, s);
+          GAMES[s.kind].runBots(s.game);
           this.windClock();
           break;
       }
@@ -238,7 +247,7 @@ export class Room extends DurableObject<Env> {
     this.dismiss(id);
     if (!s.seats.some((x) => !x.bot)) return this.destroy();
 
-    const steps = s.game ? runBots(s.game) : [];
+    const steps = s.game ? GAMES[s.kind].runBots(s.game) : [];
     this.windClock();
     await this.save();
     if (steps.length) this.broadcast({ t: "steps", steps, left: this.left() });
@@ -247,7 +256,7 @@ export class Room extends DurableObject<Env> {
 
   // ---- Plumbing ----
 
-  private async played(steps: Step[], byPerson = true): Promise<void> {
+  private async played(steps: GameStep[], byPerson = true): Promise<void> {
     this.windClock();
     await this.save(byPerson);
     this.broadcast({ t: "steps", steps, left: this.left() });
@@ -340,8 +349,10 @@ export class Room extends DurableObject<Env> {
   private roomView(s: State, except?: WebSocket): RoomView {
     return {
       code: s.code,
+      kind: s.kind,
       playing: s.game !== null,
       skill: s.skill,
+      wild: s.wild,
       host: this.host(s, except),
       seats: s.seats.map((x) => ({ name: x.name, bot: x.bot, online: x.bot || this.open(x.id, except).length > 0 })),
     };
@@ -359,7 +370,7 @@ export class Room extends DurableObject<Env> {
     const left = this.left();
     for (const ws of to) {
       const you = s.seats.findIndex((x) => x.id === seatId(ws));
-      send(ws, withGame ? { t: "sync", you, room, game: s.game && view(s.game), left } : { t: "room", you, room, left });
+      send(ws, withGame ? { t: "sync", you, room, game: s.game && GAMES[s.kind].view(s.game), left } : { t: "room", you, room, left });
     }
   }
 

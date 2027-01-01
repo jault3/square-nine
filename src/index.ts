@@ -1,3 +1,4 @@
+import { isGameId } from "./protocol.ts";
 import { cleanName, isCode, newCode, readJson, readToken, sameOrigin, tokenCookie } from "./security.ts";
 
 export { Room } from "./room.ts";
@@ -39,11 +40,14 @@ async function route(request: Request, env: Env, rooms: Rooms): Promise<Response
     if (request.method !== "POST") return fail(405, "Not allowed.");
     if (!sameOrigin(request)) return fail(403, "Not allowed.");
     if (!(await env.CREATE_LIMIT.limit({ key: ip })).success) return fail(429, TOO_MANY);
-    const name = cleanName((await readJson(request))?.name);
+    const body = await readJson(request);
+    const name = cleanName(body?.name);
     if (!name) return fail(400, BAD_NAME);
+    const kind = body?.kind;
+    if (!isGameId(kind)) return fail(400, "Pick a game first.");
     for (let tries = 0; tries < 3; tries++) {
       const code = newCode();
-      const token = await rooms.getByName(code).create(code, name);
+      const token = await rooms.getByName(code).create(code, kind, name);
       if (token) return json({ code }, 201, tokenCookie(code, token, COOKIE_AGE));
     }
     return fail(503, "Couldn't create a game. Try again.");

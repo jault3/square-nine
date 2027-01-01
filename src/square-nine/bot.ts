@@ -2,10 +2,8 @@
  * Computer player. It weighs every possible swap using only cards that anyone at the
  * table can see; it never reads a face-down card or the draw pile.
  */
-import {
-  type Card, type Cell, type Game, type Source,
-  downs, fullDeck, PENALTY, randomInt, rank, shuffle, val,
-} from "./engine.ts";
+import { type Card, randomInt, rank, shuffle, type Source } from "../cards.ts";
+import { type Cell, downs, fullDeck, type Game, PENALTY, val } from "./engine.ts";
 
 interface Odds {
   /** Unseen cards left, by rank. */

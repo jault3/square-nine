@@ -1,13 +1,13 @@
 /**
  * Square Nine rules engine. No I/O and no Cloudflare APIs, so it can be tested on its own.
  *
- * A card is rank + suit, such as "10H". Jokers are "XH" and "XS".
+ * Jokers are "XH" and "XS".
  * Every mutating function returns false, and changes nothing, when the move is illegal.
  */
-export type Card = string;
+import { type Card, deck, rank, shuffle, type Source } from "../cards.ts";
+
 export type Cell = { c: Card; up: boolean } | null;
 export type Skill = "relaxed" | "sharp";
-export type Source = "draw" | "disc";
 export type Phase = "setup" | "choose" | "place" | "settle" | "over";
 
 export interface Player {
@@ -41,32 +41,12 @@ export interface Game {
 
 /** Added when the player who goes out isn't lowest. A tie for lowest is safe. */
 export const PENALTY = 5;
-export const MIN_PLAYERS = 2;
-export const MAX_PLAYERS = 4;
+const MIN_PLAYERS = 2;
+const MAX_PLAYERS = 4;
 
-const RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
 const FACES: Record<string, number> = { X: -5, K: 0, A: 1, J: 10, Q: 20 };
 
-export const rank = (c: Card): string => c.slice(0, -1);
 export const val = (c: Card): number => FACES[rank(c)] ?? Number(rank(c));
-
-/** Unbiased integer in [0, max), from the platform's cryptographic generator. */
-export function randomInt(max: number): number {
-  const limit = 0x1_0000_0000 - (0x1_0000_0000 % max);
-  const buf = new Uint32Array(1);
-  do crypto.getRandomValues(buf);
-  while (buf[0]! >= limit);
-  return buf[0]! % max;
-}
-
-/** Fisher-Yates, in place. */
-export function shuffle<T>(a: T[]): T[] {
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = randomInt(i + 1);
-    [a[i], a[j]] = [a[j]!, a[i]!];
-  }
-  return a;
-}
 
 /** Two players share one 54-card deck. Three or four use two. */
 export const decksFor = (players: number): number => (players > 2 ? 2 : 1);
@@ -74,8 +54,7 @@ export const decksFor = (players: number): number => (players > 2 ? 2 : 1);
 export function fullDeck(players: number): Card[] {
   const d: Card[] = [];
   for (let k = 0; k < decksFor(players); k++) {
-    for (const s of "HDSC") for (const r of RANKS) d.push(r + s);
-    d.push("XH", "XS");
+    d.push(...deck(), "XH", "XS");
   }
   return d;
 }

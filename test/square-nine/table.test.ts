@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fullDeck, type Game, newGame, showing, type Skill } from "../src/engine.ts";
-import type { Step } from "../src/protocol.ts";
-import { act, runBots, timeout, view } from "../src/table.ts";
+import { fullDeck, type Game, newGame, showing, type Skill } from "../../src/square-nine/engine.ts";
+import type { Step } from "../../src/square-nine/protocol.ts";
+import { act, runBots, timeout, view } from "../../src/square-nine/table.ts";
 
 const seats = (bots: boolean[]) => bots.map((bot, i) => ({ name: `P${i}`, bot }));
 

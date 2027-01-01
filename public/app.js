@@ -1,19 +1,23 @@
 // @ts-check
 /** Screens, forms and the connection to the room. */
-import { $, AVATARS, h, icon } from "./dom.js";
+import { $, AVATARS, card, h, icon } from "./dom.js";
+import { GAMES } from "./games.js";
 import * as table from "./table.js";
 
 /** @typedef {import("../src/protocol.ts").ServerMessage} ServerMessage */
 /** @typedef {import("../src/protocol.ts").RoomView} RoomView */
+/** @typedef {import("../src/protocol.ts").GameId} GameId */
 
 const NAME_KEY = "square-nine-name";
-const SCREENS = ["home", "join", "lobby", "play"];
+const SCREENS = ["pick", "home", "join", "lobby", "play"];
 
 /** @param {string} name */
 function show(name) {
   if ($(name).hidden) scrollTo({ top: 0, behavior: "instant" });
   for (const s of SCREENS) $(s).hidden = s !== name;
-  $("leave").hidden = name !== "lobby" && name !== "play";
+  const inRoom = name === "lobby" || name === "play";
+  $("leave").hidden = !inRoom;
+  $("all").hidden = inRoom || name === "pick";
 }
 
 /** @param {string} [text] */
@@ -22,14 +26,44 @@ function notice(text = "") {
   $("notice").hidden = !text;
 }
 
+/** The game on screen, or null on the page that lists them. @type {GameId | null} */
+let kind = null;
+
+/** Dress the page for a game: its name, colours, rules and table. @param {GameId | null} to */
+function setGame(to) {
+  kind = to;
+  const g = to && GAMES[to];
+  document.body.dataset.game = to ?? "";
+  for (const el of document.querySelectorAll("[data-for]")) {
+    if (el instanceof HTMLElement) el.hidden = el.dataset.for !== to;
+  }
+  document.title = $("brand").textContent = g ? g.name : "Card Games";
+  $("brand").setAttribute("href", to ? `/${to}` : "/");
+  $("to-rules").hidden = !g;
+  $("theme").setAttribute("content", getComputedStyle($("top")).backgroundColor);
+  if (!g) return;
+  $("to-rules").setAttribute("href", `#${to}-rules`);
+  $("fan").replaceChildren(...g.fan.map((c) => card(c)));
+  $("tagline").textContent = g.tagline;
+  $("lead").textContent = g.lead;
+  table.use(g.ui);
+}
+
+/** The game in the address, such as /garbage. @returns {GameId | null} */
+function gameInPath() {
+  const name = location.pathname.slice(1);
+  return Object.hasOwn(GAMES, name) ? /** @type {GameId} */ (name) : null;
+}
+
 /** The room code in the address, if there is one. */
 const codeInPath = () => /^\/r\/([2-9A-Z]{8})$/.exec(location.pathname)?.[1] ?? null;
 
-/** @param {string} [why] */
+/** Back to the start page of the game on screen, or to the list of games. @param {string} [why] */
 function goHome(why) {
   disconnect();
-  if (location.pathname !== "/") history.replaceState(null, "", "/");
-  show("home");
+  const path = kind ? `/${kind}` : "/";
+  if (location.pathname !== path) history.replaceState(null, "", path);
+  show(kind ? "home" : "pick");
   notice(why);
 }
 
@@ -76,14 +110,15 @@ function rememberName(data) {
 }
 
 form("create", async (data) => {
-  const r = await api("", { name: rememberName(data) });
+  const r = await api("", { kind, name: rememberName(data) });
   if (r.status !== 201) return r.data.error;
   history.pushState(null, "", `/r/${r.data.code}`);
   notice();
   connect(r.data.code);
 });
 
-form("find", async (data) => {
+/** A code works from any page: the room knows which game it is. */
+for (const id of ["find", "pick-find"]) form(id, async (data) => {
   const typed = String(data.get("code") ?? "").toUpperCase();
   const code = (/\/R\/([^/?#]+)/.exec(typed)?.[1] ?? typed).replace(/[^0-9A-Z]/g, "");
   if (!/^[2-9A-Z]{8}$/.test(code)) return "Codes have 8 letters and numbers, like K7QP 4MXT.";
@@ -106,10 +141,11 @@ async function open(code, known) {
   const r = known ?? (await api(`/${code}`));
   if (r.status !== 200) return goHome(r.data.error);
   notice();
+  setGame(r.data.kind);
   if (r.data.you) return connect(code);
   const names = /** @type {string[]} */ (r.data.names);
   const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
-  $("join-title").textContent = r.data.open ? "Join the game" : r.data.playing ? "This game has started" : "This game is full";
+  $("join-title").textContent = r.data.open ? `Join a game of ${kind && GAMES[kind].name}` : r.data.playing ? "This game has started" : "This game is full";
   $("join-who").textContent = r.data.open ? `${list} ${names.length > 1 ? "are" : "is"} waiting.` : `${list} ${names.length > 1 ? "are" : "is"} playing. Ask them to add you next time.`;
   $("join-open").hidden = !r.data.open;
   show("join");
@@ -199,6 +235,7 @@ function receive(m) {
     case "sync":
       tries = 0;
       notice();
+      if (m.room.kind !== kind) setGame(m.room.kind);
       lobby(m.room, m.you);
       if (m.game) {
         show("play");
@@ -236,7 +273,7 @@ function lobby(r, you) {
   $("host-tools").hidden = !host;
   $("add-bot").disabled = r.seats.length >= 4;
   $("start").disabled = r.seats.length < 2;
-  $(`skill-${r.skill}`).checked = true;
+  $(`skill-${r.skill}`).checked = $(`wild-${r.wild}`).checked = true;
   $("lobby-note").textContent = host
     ? r.seats.length < 2 ? "You need at least two players." : ""
     : `Waiting for ${r.seats[r.host]?.name ?? "the host"} to start.`;
@@ -249,13 +286,14 @@ $("seats").addEventListener("click", (/** @type {MouseEvent} */ e) => {
 $("add-bot").addEventListener("click", () => send({ t: "addBot" }));
 $("start").addEventListener("click", () => send({ t: "start" }));
 for (const skill of ["relaxed", "sharp"]) $(`skill-${skill}`).addEventListener("change", () => send({ t: "skill", skill }));
+for (const wild of ["J", "K", "none"]) $(`wild-${wild}`).addEventListener("change", () => send({ t: "wild", wild }));
 
 const canShare = typeof navigator.share === "function";
 $("share").textContent = canShare ? "Share link" : "Copy link";
 $("share").addEventListener("click", async () => {
   const url = location.origin + location.pathname;
   try {
-    if (canShare) return await navigator.share({ title: "Square Nine", url });
+    if (canShare) return await navigator.share({ title: document.title, url });
     await navigator.clipboard.writeText(url);
     $("share").textContent = "Copied";
     setTimeout(() => { $("share").textContent = "Copy link"; }, 1500);
@@ -281,6 +319,7 @@ $("go").addEventListener("click", () => {
 
 function start() {
   const to = codeInPath();
+  setGame(gameInPath());
   if (to) void open(to);
   else goHome();
 }
