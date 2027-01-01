@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, mock, test } from "node:test";
 import { fakeLimit, fakeRooms, type FakeSocket, idle } from "./support/runtime.ts";
-import type { ServerMessage } from "../src/protocol.ts";
+import type { GameId, ServerMessage } from "../src/protocol.ts";
 
 // Loaded late so that the stand-in runtime is in place first.
 const { default: worker, Room } = await import("../src/index.ts");
@@ -29,8 +29,8 @@ function call(path: string, o: Options = {}): Promise<Response & { webSocket?: F
 }
 const cookieOf = (r: Response) => r.headers.get("Set-Cookie")!.split(";")[0]!;
 
-async function create(name = "Ann") {
-  const r = await call("/api/rooms", { body: { name } });
+async function create(name = "Ann", kind: GameId = "square-nine") {
+  const r = await call("/api/rooms", { body: { kind, name } });
   assert.equal(r.status, 201);
   return { code: ((await r.json()) as { code: string }).code, cookie: cookieOf(r) };
 }
@@ -55,8 +55,8 @@ async function connect(code: string, cookie: string) {
   };
 }
 /** Ann (host) and Bob, connected and playing. */
-async function table() {
-  const a = await create();
+async function table(kind?: GameId) {
+  const a = await create("Ann", kind);
   const b = await join(a.code);
   const ann = await connect(a.code, a.cookie);
   const bob = await connect(a.code, b.cookie);
@@ -65,12 +65,14 @@ async function table() {
 }
 const stored = (code: string) => rooms.live.get(code)!.ctx.storage;
 const state = (code: string) => stored(code).data.get("room") as {
+  kind?: GameId;
+  wild?: string;
   seats: { name: string; bot: boolean; hash?: string }[];
   game: { turn: number; phase: string; draw: string[]; players: { bot: boolean; g: { c: string; up: boolean }[] }[] } | null;
 };
 
 test("creating a game sets a locked-down cookie and stores only a hash", async () => {
-  const r = await call("/api/rooms", { body: { name: "Ann" } });
+  const r = await call("/api/rooms", { body: { kind: "square-nine", name: "Ann" } });
   const cookie = r.headers.get("Set-Cookie")!;
   assert.match(cookie, /^__Host-sq9-[2-9A-Z]{8}=[\w-]{43}; Path=\/; Max-Age=\d+; Secure; HttpOnly; SameSite=Strict$/);
   const { code } = (await r.json()) as { code: string };
@@ -104,7 +106,10 @@ test("bad requests are turned away", async () => {
   const { code } = await create();
   assert.equal((await call("/api/rooms", { body: "{" })).status, 400);
   assert.equal((await call("/api/rooms", { body: { name: "x".repeat(600) } })).status, 400);
-  assert.equal((await call("/api/rooms", { body: { name: " \u200b\u202e " } })).status, 400);
+  assert.equal((await call("/api/rooms", { body: { kind: "garbage", name: " \u200b\u202e " } })).status, 400);
+  for (const kind of [undefined, null, "poker", "toString", ["garbage"]]) {
+    assert.equal((await call("/api/rooms", { body: { kind, name: "x" } })).status, 400, String(kind));
+  }
   assert.equal((await call("/api/rooms", { body: '{"name":"x"}', headers: { "Content-Type": "text/plain" } })).status, 400);
   assert.equal((await call("/api/rooms")).status, 405);
   assert.equal((await call(`/api/rooms/${code}`, { body: {} })).status, 405);
@@ -130,9 +135,9 @@ test("rate limits apply", async () => {
 test("room info shows names but no secrets", async () => {
   const { code, cookie } = await create();
   const mine = await (await call(`/api/rooms/${code}`, { cookie })).json();
-  assert.deepEqual(mine, { you: true, playing: false, open: true, names: ["Ann"] });
+  assert.deepEqual(mine, { kind: "square-nine", you: true, playing: false, open: true, names: ["Ann"] });
   const theirs = await (await call(`/api/rooms/${code}`)).json();
-  assert.deepEqual(theirs, { you: false, playing: false, open: true, names: ["Ann"] });
+  assert.deepEqual(theirs, { kind: "square-nine", you: false, playing: false, open: true, names: ["Ann"] });
 });
 
 test("a room holds four, names stay distinct, and nobody joins mid-game", async () => {
@@ -153,7 +158,7 @@ test("only the host runs the lobby", async () => {
   const bobSeat = await join(code);
   await connect(code, cookie);
   const bob = await connect(code, bobSeat.cookie);
-  for (const m of [{ t: "start" }, { t: "addBot" }, { t: "remove", seat: 0 }, { t: "skill", skill: "relaxed" }]) {
+  for (const m of [{ t: "start" }, { t: "addBot" }, { t: "remove", seat: 0 }, { t: "skill", skill: "relaxed" }, { t: "wild", wild: "K" }]) {
     await bob.say(m);
     assert.equal(bob.last().t, "no", m.t);
   }
@@ -285,4 +290,63 @@ test("an abandoned room deletes itself", async (t) => {
   await rooms.getByName(code).alarm();
   assert.equal(stored(code).data.size, 0);
   assert.equal((await call(`/api/rooms/${code}`)).status, 404);
+});
+
+// ---- Garbage in the same rooms ----
+
+test("a room plays the game it was made for, with the wild card the host picked", async () => {
+  const { code, cookie } = await create("Ann", "garbage");
+  assert.equal(((await (await call(`/api/rooms/${code}`)).json()) as { kind: string }).kind, "garbage");
+  const ann = await connect(code, cookie);
+  await ann.say({ t: "addBot" });
+  await ann.say({ t: "wild", wild: "Q" });
+  assert.equal(ann.last().t, "no");
+  await ann.say({ t: "wild", wild: "K" });
+  await ann.say({ t: "start" });
+  const { game, room } = ann.sync();
+  assert.ok(game && "wild" in game && game.wild === "K" && room.kind === "garbage");
+  assert.deepEqual(game.players.map((p) => p.g), [Array(10).fill(0), Array(10).fill(0)]);
+  await ann.say({ t: "wild", wild: "J" });
+  assert.equal(ann.last().t, "no", "not once the game has started");
+});
+
+test("each game refuses the other's moves", async () => {
+  const nine = await table();
+  await nine.ann.say({ t: "place", i: 0 });
+  assert.equal(nine.ann.last().t, "no");
+  const garbage = await table("garbage");
+  for (const m of [{ t: "flip", i: 0 }, { t: "back" }, { t: "swap", i: 0 }, { t: "refuse", i: null }, { t: "place", i: 10 }]) {
+    await garbage.ann.say(m);
+    assert.equal(garbage.ann.last().t, "no", m.t);
+  }
+  await garbage.bob.say({ t: "take", src: "draw" });
+  assert.equal(garbage.bob.last().t, "no", "out of turn");
+  await garbage.ann.say({ t: "take", src: "draw" });
+  assert.equal(garbage.bob.last().t, "steps");
+});
+
+test("leaving and running out of time work in Garbage too", async (t) => {
+  mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
+  t.after(() => mock.timers.reset());
+  const { code, ann, bob } = await table("garbage");
+  mock.timers.tick(TURN_ONLINE);
+  await rooms.getByName(code).alarm();
+  await idle();
+  assert.equal(state(code).game!.turn, 1);
+  await bob.say({ t: "leave" });
+  assert.ok(state(code).game!.players[1]!.bot);
+  assert.equal(state(code).game!.turn, 0, "the computer finished Bob's turn");
+  await ann.say({ t: "take", src: "draw" });
+  assert.equal(ann.last().t, "steps");
+});
+
+test("a game saved before there was a choice of games carries on as Square Nine", async () => {
+  const { code, ann } = await table();
+  const old = state(code);
+  delete old.kind;
+  delete old.wild;
+  rooms.hibernate(code);
+  await ann.say({ t: "flip", i: 0 });
+  assert.equal(ann.last().t, "steps");
+  assert.equal(state(code).kind, "square-nine");
 });

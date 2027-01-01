@@ -1,10 +1,13 @@
-# Square Nine
+# Card games
 
-A card game for two to four players, played in the browser. One person starts a game and shares the link. Empty seats can be filled with computer players.
+Card games for two to four players, played in the browser. Pick a game, start a table and share the link. Empty seats can be filled with computer players.
+
+- **[Square Nine](#square-nine)**: swap your nine cards and finish with the lowest score.
+- **[Garbage](#garbage)**, also known as Trash: race to line up ace to 10.
 
 It runs on Cloudflare Workers, with one Durable Object per game room. There are no accounts, no database to set up and no runtime dependencies.
 
-## How to play
+## Square Nine
 
 Each player has a 3×3 grid of face-down cards and turns over two. On your turn, draw a card or take the top discard, then swap it for any of your nine. If you don't want a card you drew, discard it and turn over one of your face-down cards.
 
@@ -23,6 +26,17 @@ Each player has a 3×3 grid of face-down cards and turns over two. On your turn,
 
 Two players use one 54-card deck. Three or four use two.
 
+## Garbage
+
+Each player has ten face-down cards in two rows of five. The spots count up from ace to 10. On your turn, draw a card, or take the top discard if you can play it.
+
+- Put the card in its own spot and pick up the card that was hidden there. Keep going until you turn up a card you can't use. Discard it, and your turn is over.
+- Jacks are wild and go in any open spot. If you get the real card for that spot later, swap it in and play the jack again. Queens and kings have no spot.
+- The first player to fill every spot wins the round at once, and plays the next round with one card fewer.
+- Win a round with only one card, and you win the game.
+
+House rules differ, so the host can make kings wild instead, or play with no wild cards. Two players use one 52-card deck. Three or four use two.
+
 ## Run it
 
 You need Node 22.19 or later. `npm install` brings in everything else, including [`cf`](https://developers.cloudflare.com/cf/), the Cloudflare CLI.
@@ -39,7 +53,7 @@ Open the address it prints. To play against yourself, open the room link in a pr
 | `npm test` | Tests the rules, rooms and security checks. Works before `npm install`. |
 | `npm run typecheck` | Generates Cloudflare's types, then checks the server and browser code |
 | `npm run build` | Builds and validates without deploying. No Cloudflare account needed |
-| `npm run smoke` | Starts the real local server and plays the first turns of a game |
+| `npm run smoke` | Starts the real local server and plays the first turns of each game |
 | `npm run check` | Tests, type check and build |
 | `npm run deploy` | Runs every check, then deploys |
 
@@ -59,13 +73,14 @@ If your account already uses rate limit namespaces `9001` or `9002`, change them
 ## How it works
 
 ```
-browser ── /, /r/CODE ──────────▶ static files (public/)
+browser ── /, /garbage, /r/CODE ▶ static files (public/)
         ── /api/rooms/... ──────▶ Worker (src/index.ts): origin, rate limit and input checks
         ── WebSocket ───────────▶ Room, a Durable Object (src/room.ts)
-                                    └─ table.ts ─ engine.ts, bot.ts
+                                    └─ games.ts ─ square-nine/, garbage/
 ```
 
-- **The server runs the game.** Browsers send moves such as `{"t":"swap","i":4}` and get back steps to animate. `src/table.ts` is the only place that turns game state into something a player may see.
+- **The server runs the game.** Browsers send moves such as `{"t":"swap","i":4}` and get back steps to animate. `view()` in each game's `table.ts` is the only thing that turns game state into something a player may see.
+- **Rooms are shared.** Seats, connections, timers and computer turns work the same for every game. Each game adds only its rules and how its table looks.
 - **Moves can't race.** A Durable Object handles one event at a time.
 - **Computer turns are played at once** on the server. Each browser then shows them at the speed its player picked.
 - **Dropped connections** reconnect to the same seat. Each turn has 90 seconds, or 30 if its player is away, and then the computer plays it.

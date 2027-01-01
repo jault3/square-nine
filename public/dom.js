@@ -37,6 +37,14 @@ export function icon(id, cls = "") {
   return svg;
 }
 
+/** Lay cards out in rows. @param {number} cols @param {...Child} cards */
+export function gridOf(cols, ...cards) {
+  const el = h("div", { class: "grid" }, ...cards);
+  el.style.setProperty("--cols", String(cols));
+  return el;
+}
+
+/** Player pictures, in seat order. */
 export const AVATARS = ["J", "Q", "K", "X"];
 
 /** @param {string} c */
@@ -67,8 +75,9 @@ function face(c, mini) {
 /**
  * A card, or an empty outline for a cleared slot.
  * @param {string | 0 | null} c a card, 0 for face down, null for cleared
- * @param {{ key?: string, cls?: string, mini?: boolean, flip?: boolean, button?: string, on?: boolean }} [o]
- *   `button` is a label, and makes the card a button that works when `on`.
+ * @param {{ key?: string, cls?: string, mini?: boolean, flip?: boolean, button?: string, on?: boolean, tag?: string | false }} [o]
+ *   `button` is a label, and makes the card a button that works when `on`. `tag` is a small
+ *   label on the card itself.
  */
 export function card(c, o = {}) {
   if (c === null) return h("span", { class: "gap", "data-k": o.key });
@@ -76,7 +85,19 @@ export function card(c, o = {}) {
   const cls = ["card", red && "r", o.cls, o.flip && "flip", o.button && o.on && "can"].filter(Boolean).join(" ");
   const inside = c === 0 ? [icon("back", "bk")] : face(c, o.mini ?? false);
   if (o.flip) inside.push(icon("back", "bk cover"));
+  if (o.tag) inside.push(h("span", { class: "tag" }, o.tag));
   return o.button
     ? h("button", { type: "button", class: cls, "data-k": o.key, "aria-label": o.button, disabled: !o.on }, ...inside)
     : h("span", { class: cls, "data-k": o.key }, ...inside);
 }
+
+// ---- Pictures for the rules, drawn with the same cards ----
+
+/** @param {(string | 0 | null)[]} cells @param {number} [cols] */
+export const mini = (cells, cols = 3) => h("div", { class: "mini" }, gridOf(cols, ...cells.map((c) => card(c, { mini: true }))));
+/** @param {string} s */
+export const word = (s) => h("i", {}, s);
+
+/** Fill a rules section. @param {string} id @param {[pic: Node[], title: string, body: string][]} list */
+export const lessons = (id, list) => $(id).replaceChildren(...list.map(([pic, title, body]) =>
+  h("div", {}, h("div", { class: "pic", "aria-hidden": "true" }, ...pic), h("h3", {}, title), h("p", {}, body))));

@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Square Nine</title>
-<meta name="description" content="Square Nine is a card game for two to four players. Swap your nine cards, clear columns and finish with the lowest score.">
+<title>Card Games</title>
+<meta name="description" content="Card games for two to four players. Play Square Nine or Garbage with friends by sharing a link, or against the computer.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#9a2150">
+<meta name="theme-color" id="theme" content="#24496b">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/caprasimo.woff" as="font" type="font/woff" crossorigin>
 <link rel="stylesheet" href="/styles.css">
@@ -17,25 +17,40 @@
 <symbol id="D" viewBox="0 0 32 32"><path fill="currentColor" d="M16 2c3 5 6 9 11 14-5 5-8 9-11 14C13 25 10 21 5 16 10 11 13 7 16 2z"/></symbol>
 <symbol id="S" viewBox="0 0 32 32"><path fill="currentColor" d="M16 2c10 8 14 12 14 17a7 7 0 0 1-12 5c0 3 1 5 4 6H10c3-1 4-3 4-6a7 7 0 0 1-12-5C2 14 6 10 16 2z"/></symbol>
 <symbol id="C" viewBox="0 0 32 32"><path fill="currentColor" d="M16 2a7 7 0 0 1 6 11 7 7 0 1 1-4 11c0 3 1 5 4 6H10c3-1 4-3 4-6a7 7 0 1 1-4-11 7 7 0 0 1 6-11z"/></symbol>
-<symbol id="back" viewBox="0 0 50 70" preserveAspectRatio="xMidYMid slice"><path fill="#a9d0ea" d="M0 0h50v70H0z"/><path fill="none" stroke="#fff" stroke-width="1.6" d="M4.500 14.500h41v41h-41z"/><g fill="#9a2150"><path d="M8 18h10v10H8zM32 18h10v10H32zM20 30h10v10H20zM8 42h10v10H8zM32 42h10v10H32z"/></g><g fill="#fff"><path d="M20 18h10v10H20zM8 30h10v10H8zM32 30h10v10H32zM20 42h10v10H20z"/></g><path stroke="#9a2150" stroke-width="1.600" d="M5 8h40M5 62h40"/></symbol>
+<symbol id="back" viewBox="0 0 50 70" preserveAspectRatio="xMidYMid slice"><path fill="#a9d0ea" d="M0 0h50v70H0z"/><path fill="none" stroke="#fff" stroke-width="1.6" d="M4.500 14.500h41v41h-41z"/><g fill="currentColor"><path d="M8 18h10v10H8zM32 18h10v10H32zM20 30h10v10H20zM8 42h10v10H8zM32 42h10v10H32z"/></g><g fill="#fff"><path d="M20 18h10v10H20zM8 30h10v10H8zM32 30h10v10H32zM20 42h10v10H20z"/></g><path stroke="currentColor" stroke-width="1.600" d="M5 8h40M5 62h40"/></symbol>
 <symbol id="K" viewBox="0 0 64 64"><path fill="currentColor" d="M4 64c1-14 10-19 28-19s27 5 28 19z"/><path fill="#ffd257" d="M27 47h10l3 17H24z"/><path fill="#5b3a2c" d="M15 24h34v18c0 11-8 17-17 17s-17-6-17-17z"/><path fill="#f3c5a0" d="M19 22h26v14c-3-2-8-3-13-3s-10 1-13 3z"/><path fill="#ffd257" d="M14 24V7l9 8 9-12 9 12 9-8v17z"/><path fill="#d99a20" d="M14 20h36v4H14z"/><circle cx="26" cy="29" r="2" fill="#2b0817"/><circle cx="38" cy="29" r="2" fill="#2b0817"/><path fill="none" stroke="#f3c5a0" stroke-width="2.500" stroke-linecap="round" d="M27 42q5 3 10 0"/></symbol>
 <symbol id="Q" viewBox="0 0 64 64"><path fill="#7a2f17" d="M12 28C12 14 20 9 32 9s20 5 20 19l3 24H9z"/><path fill="currentColor" d="M5 64c1-13 11-17 27-17s26 4 27 17z"/><path fill="#f3c5a0" d="M27 40h10v9c-3 4-7 4-10 0z"/><path fill="#f3c5a0" d="M19 24q13-7 26 0v7c0 9-6 14-13 14s-13-5-13-14z"/><path fill="#ffd257" d="M17 19 14 7l9 5 9-8 9 8 9-5-3 12q-15-5-30 0z"/><circle cx="32" cy="4" r="3" fill="#a9d0ea"/><circle cx="26" cy="30" r="2" fill="#2b0817"/><circle cx="38" cy="30" r="2" fill="#2b0817"/><path fill="#c21f45" d="M28 37q4 5 8 0-4-2-8 0z"/><path fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="1 5" stroke-linecap="round" d="M20 51q12 10 24 0"/></symbol>
 <symbol id="J" viewBox="0 0 64 64"><path fill="#d99a3a" d="M14 22h36v20q-4 5-9 3H23q-5 2-9-3z"/><path fill="currentColor" d="M6 64c1-13 11-16 26-16s25 3 26 16z"/><path fill="#fff" d="m20 48 12 10 12-10-6-3H26z"/><path fill="#f3c5a0" d="M20 22h24v12c0 8-5 13-12 13s-12-5-12-13z"/><path fill="currentColor" d="M10 22C10 10 22 6 34 8s20 6 18 14q-21-5-42 0z"/><path fill="#a9d0ea" d="M40 12C42 3 52-1 60 3c-3 8-10 12-20 9z"/><circle cx="27" cy="29" r="2" fill="#2b0817"/><circle cx="38" cy="29" r="2" fill="#2b0817"/><path fill="none" stroke="#2b0817" stroke-width="2" stroke-linecap="round" d="M28 38q5 3 9-1"/></symbol>
 <symbol id="X" viewBox="0 0 64 64"><path fill="#ffd257" d="m8 64 6-14 9 6 9-9 9 9 9-6 6 14z"/><path fill="currentColor" d="M32 26C28 8 12 4 4 20c8-2 11 3 12 12z"/><path fill="#a9d0ea" d="M32 26C36 8 52 4 60 20c-8-2-11 3-12 12z"/><path fill="#ffd257" d="M20 28Q22 8 32 3q10 5 12 25z"/><circle cx="5" cy="22" r="4" fill="#ffd257"/><circle cx="59" cy="22" r="4" fill="#ffd257"/><circle cx="32" cy="4" r="4" fill="currentColor"/><path fill="#fff" d="M17 28q15-6 30 0v8c0 10-7 16-15 16s-15-6-15-16z"/><circle cx="26" cy="34" r="2.200" fill="#2b0817"/><circle cx="38" cy="34" r="2.200" fill="#2b0817"/><path fill="#c21f45" d="M23 40q9 11 18 0-9 3-18 0z"/></symbol>
 </defs></svg>
 
-<header>
-  <a class="brand" href="/">Square Nine</a>
-  <a href="#rules">Rules</a>
+<header id="top">
+  <a class="brand" id="brand" href="/">Card Games</a>
+  <a href="/" id="all" hidden>All games</a>
+  <a href="#" id="to-rules" hidden>Rules</a>
   <button type="button" class="btn quiet" id="leave" hidden>Leave</button>
 </header>
 <p id="notice" role="status" hidden></p>
 
 <main>
+<section id="pick" class="screen" hidden>
+  <h1>Pick a game</h1>
+  <p class="lead">Play with friends by sharing a link. Empty seats can be filled with computer players.</p>
+  <ul id="games"></ul>
+  <form id="pick-find" class="panel">
+    <label for="pick-code">Have a game code or link?</label>
+    <div class="inline">
+      <input id="pick-code" name="code" maxlength="200" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+      <button class="btn">Find game</button>
+    </div>
+    <p class="error" role="alert"></p>
+  </form>
+</section>
+
 <section id="home" class="screen" hidden>
   <div class="fan" id="fan" aria-hidden="true"></div>
-  <h1>Lowest score wins</h1>
-  <p class="lead">A card game for two to four. Start a game, send friends the link, and fill empty seats with computer players.</p>
+  <h1 id="tagline"></h1>
+  <p class="lead" id="lead"></p>
   <div class="forms">
     <form id="create" class="panel">
       <h2>Start a game</h2>
@@ -75,11 +90,19 @@
     <ul id="seats"></ul>
     <div id="host-tools">
       <button type="button" class="btn quiet" id="add-bot">Add a computer player</button>
-      <fieldset>
+      <fieldset data-for="square-nine">
         <legend>Computer skill</legend>
         <div class="seg">
           <label><input type="radio" name="skill" id="skill-relaxed" value="relaxed"><span>Relaxed</span></label>
           <label><input type="radio" name="skill" id="skill-sharp" value="sharp"><span>Sharp</span></label>
+        </div>
+      </fieldset>
+      <fieldset data-for="garbage">
+        <legend>Wild cards</legend>
+        <div class="seg">
+          <label><input type="radio" name="wild" id="wild-J" value="J"><span>Jacks</span></label>
+          <label><input type="radio" name="wild" id="wild-K" value="K"><span>Kings</span></label>
+          <label><input type="radio" name="wild" id="wild-none" value="none"><span>None</span></label>
         </div>
       </fieldset>
       <button type="button" class="btn" id="start">Start the game</button>
@@ -104,11 +127,12 @@
 </section>
 </main>
 
-<section id="rules" class="band"><div class="in"><h2>How to play</h2><div class="steps" id="steps"></div></div></section>
+<div data-for="square-nine" hidden>
+<section id="square-nine-rules" class="band rules"><div class="in"><h2>How to play</h2><div class="steps" id="nine-steps"></div></div></section>
 
-<section id="values" class="band"><div class="in">
+<section class="band"><div class="in">
   <h2>What each card is worth</h2>
-  <div id="vals"></div>
+  <div id="nine-values"></div>
   <div class="fine">
     <h3>Table rulings</h3>
     <ul>
@@ -123,14 +147,36 @@
     </ul>
   </div>
 </div></section>
+</div>
 
-<footer><span>Square Nine</span><a href="https://github.com/jault3/square-nine" rel="noreferrer">Source code</a></footer>
+<div data-for="garbage" hidden>
+<section id="garbage-rules" class="band rules"><div class="in"><h2>How to play</h2><div class="steps" id="garbage-steps"></div></div></section>
+
+<section class="band"><div class="in">
+  <div class="fine">
+    <h2>Table rulings</h2>
+    <ul>
+      <li>This game is also called Trash. Houses play it differently, so the host picks the wild card before the game starts: jacks, kings or none.</li>
+      <li>Jacks, queens and kings that aren’t wild have no spot. Neither does a number higher than your last spot.</li>
+      <li>You can take the top discard only if you can play it. The first player has to draw, because the discard pile starts empty.</li>
+      <li>A wild card can cover any face-down card. When you get the real card for its spot, swap it in and play the wild somewhere else.</li>
+      <li>The round ends the moment someone fills their last spot. Nobody gets an extra turn.</li>
+      <li>Only the winner of a round plays the next one with a card fewer. Everyone else keeps the same number.</li>
+      <li>The first turn moves one player along every round.</li>
+      <li>Two players use one 52-card deck. Three or four players use two. There are no jokers. If the draw pile runs out, the discards are shuffled back in.</li>
+      <li>Online, each turn has 90 seconds, or 30 if that player has lost their connection. After that the computer plays the turn for them.</li>
+    </ul>
+  </div>
+</div></section>
+</div>
+
+<footer><span>Card Games</span><a href="https://github.com/jault3/square-nine" rel="noreferrer">Source code</a></footer>
 
 <dialog id="confirm" aria-labelledby="confirm-title">
   <h2 id="confirm-title">Leave this game?</h2>
   <p id="confirm-text"></p>
   <div class="row"><button type="button" class="btn quiet" id="stay">Stay</button><button type="button" class="btn" id="go">Leave</button></div>
 </dialog>
-<noscript><p>Square Nine needs JavaScript to run.</p></noscript>
+<noscript><p>These games need JavaScript to run.</p></noscript>
 </body>
 </html>

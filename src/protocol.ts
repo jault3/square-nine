@@ -1,19 +1,40 @@
 /** Messages between browser and room, and the checks that untrusted input must pass. */
-import type { Card, Phase, Skill, Source } from "./engine.ts";
+import type { Source } from "./cards.ts";
+import type { Wild } from "./garbage/engine.ts";
+import type * as garbage from "./garbage/protocol.ts";
+import type { Skill } from "./square-nine/engine.ts";
+import type * as squareNine from "./square-nine/protocol.ts";
 
-/** What one player asks for. Seats are never named here: the server knows who is asking. */
+/** Also each game's address on the site. */
+export const GAME_IDS = ["square-nine", "garbage"] as const;
+export type GameId = (typeof GAME_IDS)[number];
+export const isGameId = (x: unknown): x is GameId => GAME_IDS.includes(x as GameId);
+
+export const MAX_SEATS = 4;
+
+/** What the host can set in the lobby. Each game uses its own and ignores the rest. */
+export interface Options {
+  /** Square Nine: how well the computer plays. */
+  skill: Skill;
+  /** Garbage: which rank goes anywhere. */
+  wild: Wild;
+}
+
+/** What one player asks for. Each game accepts only its own. Seats are never named here: the server knows who is asking. */
 export type Action =
   | { t: "flip"; i: number }
   | { t: "take"; src: Source }
   | { t: "back" }
   | { t: "swap"; i: number }
   | { t: "refuse"; i: number | null }
+  | { t: "place"; i: number }
   | { t: "again" };
 
 export type Command =
   | { t: "addBot" }
   | { t: "remove"; seat: number }
   | { t: "skill"; skill: Skill }
+  | { t: "wild"; wild: Wild }
   | { t: "start" }
   | { t: "lobby" }
   | { t: "leave" };
@@ -21,7 +42,7 @@ export type Command =
 export type ClientMessage = Action | Command;
 
 export const MAX_MESSAGE = 256;
-const isSlot = (i: unknown): i is number => Number.isInteger(i) && (i as number) >= 0 && (i as number) < 9;
+const isIndex = (i: unknown, size: number): i is number => Number.isInteger(i) && (i as number) >= 0 && (i as number) < size;
 
 /** Returns a clean copy holding only known fields, or null when the message isn't valid. */
 export function parseMessage(raw: unknown): ClientMessage | null {
@@ -37,16 +58,19 @@ export function parseMessage(raw: unknown): ClientMessage | null {
   switch (m.t) {
     case "flip":
     case "swap":
-      return isSlot(m.i) ? { t: m.t, i: m.i } : null;
+      return isIndex(m.i, 9) ? { t: m.t, i: m.i } : null;
     case "refuse":
-      return m.i === null || isSlot(m.i) ? { t: "refuse", i: m.i } : null;
+      return m.i === null || isIndex(m.i, 9) ? { t: "refuse", i: m.i } : null;
+    case "place":
+      return isIndex(m.i, 10) ? { t: "place", i: m.i } : null;
     case "take":
       return m.src === "draw" || m.src === "disc" ? { t: "take", src: m.src } : null;
     case "skill":
       return m.skill === "relaxed" || m.skill === "sharp" ? { t: "skill", skill: m.skill } : null;
+    case "wild":
+      return m.wild === "J" || m.wild === "K" || m.wild === "none" ? { t: "wild", wild: m.wild } : null;
     case "remove":
-      return Number.isInteger(m.seat) && (m.seat as number) >= 0 && (m.seat as number) < 4
-        ? { t: "remove", seat: m.seat as number } : null;
+      return isIndex(m.seat, MAX_SEATS) ? { t: "remove", seat: m.seat } : null;
     case "back":
     case "again":
     case "addBot":
@@ -59,34 +83,13 @@ export function parseMessage(raw: unknown): ClientMessage | null {
   }
 }
 
-/** One thing that happened, for the browser to animate. */
-export type GameEvent =
-  | { t: "deal" }
-  | { t: "flip"; p: number; i: number; auto?: true }
-  | { t: "take"; p: number; src: Source; auto?: true }
-  | { t: "back"; p: number }
-  | { t: "swap"; p: number; i: number; src: Source; c: Card; old: Card; auto?: true }
-  | { t: "refuse"; p: number; i: number | null; c: Card; up: Card | null; auto?: true }
-  | { t: "next"; p: number; cleared: number };
+export type GameView = squareNine.View | garbage.View;
+export type GameStep = squareNine.Step | garbage.Step;
 
-/** The game as anyone may see it: a face-up card, 0 for face down, null for a cleared slot. */
-export interface GameView {
-  phase: Phase;
-  round: number;
-  turn: number;
-  out: number | null;
-  players: { name: string; bot: boolean; g: (Card | 0 | null)[]; score: number; pen: number; total: number }[];
-  draw: number;
-  disc: Card | null;
-  held: { c: Card; src: Source } | null;
-}
-
-export interface Step { e: GameEvent; v: GameView }
-
-export interface RoomView {
+export interface RoomView extends Options {
   code: string;
+  kind: GameId;
   playing: boolean;
-  skill: Skill;
   host: number;
   seats: { name: string; bot: boolean; online: boolean }[];
 }
@@ -95,5 +98,5 @@ export interface RoomView {
 export type ServerMessage =
   | { t: "sync"; you: number; room: RoomView; game: GameView | null; left: number | null }
   | { t: "room"; you: number; room: RoomView; left: number | null }
-  | { t: "steps"; steps: Step[]; left: number | null }
+  | { t: "steps"; steps: GameStep[]; left: number | null }
   | { t: "no"; why: string };
